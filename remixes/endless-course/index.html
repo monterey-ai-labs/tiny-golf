@@ -1,0 +1,1296 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="color-scheme" content="dark">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'">
+  <link rel="icon" href="data:,">
+  <title>The Endless Course · Tiny Golf</title>
+
+  <!-- EDIT THE COURSE HERE. Copy one entry to make another hole.
+       Lighting, tee, cup, then wooden piers. A1 is the top left, I11 the bottom right.
+       Starting aim is clockwise from north in degrees. Names and aim stay local. -->
+  <script id="layouts">
+    const holes = [
+      { name: 'Driftwood Pier', aim: 310, map: 'day.c9.c4.c6.d6.e6.f6.g6.h6.i6' },
+      { name: 'The Narrows', aim: 34, map: 'sunset.c8.g8.e1.e2.e3.e4.c5.d5.e5.f5.g5.e8.e9.e10.e11' },
+      { name: 'Moonlight Cove', aim: 121, map: 'night.b9.e7.g3.g4.d5.e5.f5.g5.d6.d7.h7.d8.h8.d9.h9.h10.h11' },
+    ]
+  </script>
+
+  <style>
+    :root {
+      --ink: #f6f9eb;
+      --muted: #b3ccce;
+      --key: #d9fb81;
+      --line: #355361;
+      --surface: #183947;
+      --mono: ui-monospace, 'SFMono-Regular', Consolas, monospace;
+      background: #0c2533;
+      color: var(--ink);
+      font: 16px/1.4 system-ui, sans-serif;
+    }
+    * { box-sizing: border-box }
+    [hidden] { display: none !important }
+    body {
+      margin: 0;
+      padding: 24px;
+      min-height: 100svh;
+      display: grid;
+      place-items: center;
+      background: radial-gradient(ellipse at 29% 50%, #144355, transparent 72%);
+    }
+    main {
+      --board: min(512px, 49vw, max(330px, 76svh));
+      display: grid;
+      grid-template-columns: var(--board) minmax(280px, 342px);
+      grid-template-areas: 'board title' 'board holes' 'board controls' 'board share';
+      grid-template-rows: 1.35fr auto auto 1fr;
+      align-items: center;
+      column-gap: clamp(32px, 5vw, 72px);
+      max-width: 100%;
+    }
+    header { grid-area: title; align-self: end }
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      color: var(--key);
+      font: 700 14px var(--mono);
+      text-transform: uppercase;
+      letter-spacing: .16em;
+    }
+    .brand svg { height: 26px; width: 26px }
+    h1, h2, p { margin: 0 }
+    h1 {
+      font-size: clamp(38px, 4.2vw, 56px);
+      line-height: 1.02;
+      letter-spacing: -.042em;
+      margin: 12px 0 24px;
+      font-weight: 810;
+      text-wrap: balance;
+    }
+    .course {
+      grid-area: holes;
+      display: grid;
+      grid-template-columns: 42px 1fr 42px;
+      gap: 6px;
+      align-items: center;
+      text-align: center;
+      padding: 16px 0;
+      border-block: 1px solid var(--line);
+    }
+    #number {
+      color: var(--key);
+      font: bold 12px var(--mono);
+      letter-spacing: .09em;
+      text-transform: uppercase;
+    }
+    h2 { font-size: 21px; letter-spacing: -.035em; overflow-wrap: anywhere }
+    button {
+      min-height: 44px;
+      padding: 0 12px;
+      cursor: pointer;
+      font: 650 15px system-ui, sans-serif;
+      color: inherit;
+      background: var(--surface);
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 7px;
+      touch-action: manipulation;
+      -webkit-tap-highlight-color: transparent;
+    }
+    button svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round }
+    button:disabled { opacity: .62; cursor: default }
+    button:focus-visible, canvas:focus-visible, input:focus-visible { outline: 3px solid #fffec5; outline-offset: 3px }
+    @media (hover: hover) { button:enabled:hover { border-color: var(--key); filter: brightness(1.13) } }
+    button:active:enabled { transform: translateY(1px) }
+    .course button { font-size: 22px; padding: 0; border-radius: 50%; min-height: 42px }
+    canvas {
+      grid-area: board;
+      width: 100%;
+      height: auto;
+      aspect-ratio: 11 / 13;
+      display: block;
+      cursor: crosshair;
+      touch-action: none;
+      border-radius: 16px;
+      box-shadow: 0 0 0 1px #d2fff533, 0 12px 34px #06162477;
+    }
+    .controls { grid-area: controls }
+    #status { min-height: 3em; margin: 18px 0 14px; line-height: 1.5 }
+    #status.win { color: var(--key); font-weight: 700 }
+    .actions, .extras { display: grid; grid-template-columns: 1fr 1fr; gap: 10px }
+    .angle {
+      display: grid;
+      grid-template-columns: 1fr minmax(51px, auto) 1fr;
+      align-items: stretch;
+      text-align: center;
+      background: var(--surface);
+      border-radius: 12px;
+      box-shadow: inset 0 0 0 1px var(--line);
+    }
+    .angle button { background: transparent; border-color: transparent; font: 600 21px system-ui; padding: 0; min-width: 40px }
+    .angle output { align-self: center; font: 700 18px var(--mono) }
+    #putt { background: var(--key); color: #103731; font-size: 18px; min-height: 54px; border-color: #baf077 }
+    .extras { margin-top: 10px }
+    .extras button[aria-pressed=true] { color: var(--key); border-color: var(--key) }
+    .keys { font-size: 13px; color: var(--muted); margin-top: 14px; text-align: center }
+    aside { grid-area: share; align-self: start; padding-top: 24px; text-align: center }
+    #copy { background: none; border: none; color: var(--key); font-size: 14px }
+    aside p { white-space: pre-line; font-size: 13px; color: var(--muted); line-height: 1.45 }
+    #manual { margin-top: 10px; width: 100%; border-radius: 8px; padding: 8px; background: var(--surface); color: var(--ink); border: 1px solid var(--line); font: 14px var(--mono) }
+
+    @media (max-width: 740px) {
+      body { padding: 12px 14px }
+      main {
+        grid-template: 'title' auto 'holes' auto 'board' auto 'controls' auto 'share' auto / 100%;
+        width: min(100%, 404px);
+        min-width: 0;
+      }
+      header { display: flex; align-items: center; justify-content: space-between }
+      .brand { font-size: 11px; gap: 5px; letter-spacing: .1em }
+      .brand svg { width: 21px; height: 21px }
+      h1 { margin: 0; font-size: clamp(17px,5.2vw,22px); letter-spacing: -.045em }
+      .course { border: 0; padding: 12px 0 }
+      .course button { height: 42px }
+      #number { font-size: 11px }
+      h2 { font-size: 19px }
+      canvas { justify-self: center; width: min(100%, max(226px, calc(84svh - 204px))); border-radius: 11px }
+      #status { font-size: 14px; text-align: center; min-height: 2.85em; line-height: 1.4; margin: 10px 0 }
+      #putt { min-height: 48px }
+      .extras { margin-top: 8px }
+      .keys { display: none }
+      aside { padding-top: 4px }
+      aside p { font-size: 12px }
+    }
+    @media (max-height: 640px) and (max-width: 589px) {
+      body { padding-block: 6px }
+      .course { padding: 7px 0 }
+      #status { margin: 6px 0 }
+    }
+    @media (max-height: 640px) and (min-width: 741px), (orientation: landscape) and (min-width: 590px) and (max-height: 520px) {
+      body { padding: 10px }
+      main {
+        width: auto;
+        grid-template-columns: min(45vw, max(252px, 79svh)) minmax(265px, 325px);
+        grid-template-rows: 1fr auto auto 1fr;
+        grid-template-areas: 'board title' 'board holes' 'board controls' 'board share';
+        column-gap: 24px;
+      }
+      canvas { width: 100% }
+      header { display: flex; align-items: center; gap: 8px }
+      .brand { font-size: 0; gap: 0 }
+      h1 { margin: 0; font-size: 20px }
+      .course { padding: 8px 0; border: 0 }
+      h2 { font-size: 18px }
+      #status { min-height: 2.8em; line-height: 1.4; margin: 5px 0; font-size: 14px }
+      #putt { min-height: 44px }
+      .keys { display: none }
+      aside { padding: 0 }
+      aside p { font-size: 12px }
+    }
+  </style>
+</head>
+
+<body>
+  <main>
+    <header>
+      <div class="brand">
+        <svg viewBox="0 0 24 24" aria-hidden="true" shape-rendering="crispEdges">
+          <path fill="currentColor" d="M3 18h4v-2h10v2h4v4H3z"/>
+          <path fill="#0c2533" d="M8 18h7v2H8z"/>
+          <path fill="#fffbe3" d="M10 1h2v18h-2z"/>
+          <path fill="#ff7055" d="M12 2h6v2h4v4h-6v2h-4z"/>
+        </svg>
+        Tiny Golf
+      </div>
+      <h1>The Endless Course</h1>
+    </header>
+
+    <nav class="course" aria-label="Choose a hole">
+      <button id="previous" aria-label="Previous hole">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 5-7 7 7 7"/></svg>
+      </button>
+      <div aria-live="polite">
+        <p id="number"></p>
+        <h2 id="name"></h2>
+      </div>
+      <button id="next" aria-label="Next hole">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 5 7 7-7 7"/></svg>
+      </button>
+    </nav>
+
+    <canvas id="green" width="880" height="1040" tabindex="0" role="group" aria-label="Mini golf green"></canvas>
+
+    <section class="controls" aria-label="Putt controls">
+      <p id="status" role="status">Tap or drag to aim. Bounce off a rail or pier before reaching the cup.</p>
+      <div class="actions">
+        <div class="angle" role="group" aria-label="Aim">
+          <button id="left" aria-label="Aim left one degree">−</button>
+          <output id="angle" aria-label="Direction"></output>
+          <button id="right" aria-label="Aim right one degree">+</button>
+        </div>
+        <button id="putt">Putt</button>
+      </div>
+      <div class="extras">
+        <button id="hint" aria-pressed="false">Show hint</button>
+        <button id="reset">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 4v6h6M4 10a8 8 0 1 1 2 8"/></svg>
+          Restart
+        </button>
+      </div>
+      <p class="keys">← → to aim · Space to putt · R to restart</p>
+    </section>
+
+    <aside aria-label="Share this design">
+      <button id="copy">
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <rect x="8" y="8" width="13" height="13" rx="2"/>
+          <path d="M16 5V3H3v13h2"/>
+        </svg>
+        Copy design link
+      </button>
+      <p id="notice" role="status">Private browser preview on OpenToken.<br>No account. Nothing is submitted.</p>
+      <input id="manual" aria-label="Copy the design link manually" readonly hidden>
+    </aside>
+  </main>
+  <noscript>Enable JavaScript to play this offline game.</noscript>
+
+  <!-- Grid physics and three reference holes from The Endless Course. -->
+  <script id="engine">
+// Grid units, with (0, 0) at the top left. All positions track the ball center.
+const BALL = 0.135
+const CUP = 0.31
+const INSET = 0.06
+const width = 9,
+  height = 11,
+  epsilon = 1e-9
+const cell = (n) => Number.isInteger(n) && n >= 0 && n < width * height
+const center = (n) => ({ x: (n % width) + 0.5, y: Math.floor(n / width) + 0.5 })
+
+function valid(level) {
+  if (!level || typeof level !== 'object' || Array.isArray(level)) return false
+  const { tee, cup, blocks, theme } = level
+  if (
+    !cell(tee) ||
+    !cell(cup) ||
+    !Number.isInteger(theme) ||
+    theme < 0 ||
+    theme > 2 ||
+    !Array.isArray(blocks) ||
+    blocks.length > 24 ||
+    Object.keys(level).length !== 4 ||
+    !['tee', 'cup', 'blocks', 'theme'].every((key) => Object.hasOwn(level, key))
+  )
+    return false
+  const a = center(tee),
+    b = center(cup)
+  if ((a.x - b.x) ** 2 + (a.y - b.y) ** 2 < 9) return false
+  let previous = -1
+  for (const n of blocks) {
+    if (!cell(n) || n <= previous || n === tee || n === cup) return false
+    previous = n
+  }
+  return true
+}
+
+// Version, theme, then fixed-width base-36 cells. The empty course needs
+// seven characters and the largest needs 55. No user text in links.
+function encode(level) {
+  if (!valid(level)) return null
+  return (
+    'g1' +
+    level.theme +
+    [level.tee, level.cup, ...level.blocks].map((n) => n.toString(36).padStart(2, '0')).join('')
+  )
+}
+function decode(code) {
+  if (typeof code !== 'string' || !/^g1[0-2](?:[0-9a-z]{2}){2,26}$/.test(code)) return null
+  const [tee, cup, ...blocks] = code
+    .slice(3)
+    .match(/../g)
+    .map((v) => parseInt(v, 36))
+  const level = { tee, cup, blocks, theme: +code[2] }
+  return valid(level) ? level : null
+}
+
+function course(level) {
+  return { start: center(level.tee), goal: center(level.cup), piers: level.blocks.map(center) }
+}
+
+// Sweep the ball continuously. Each pier expands by the ball radius on its
+// four faces, with a circular arc around each corner for glancing shots.
+function impact(x, y, dx, dy, piers) {
+  let distance = Infinity,
+    nx = 0,
+    ny = 0,
+    double = false
+  function hit(t, a, b) {
+    if (t <= epsilon || t > distance + epsilon) return
+    if (t < distance - epsilon) {
+      distance = t
+      nx = a
+      ny = b
+      double = false
+    } else if (Math.abs(nx * b - ny * a) > epsilon) {
+      // Simultaneous contacts in a tight seam or two rails at a corner.
+      double = true
+    }
+  }
+  function corner(cx, cy) {
+    const u = cx - x,
+      v = cy - y
+    const along = u * dx + v * dy,
+      across = u * dy - v * dx
+    if (along <= 0 || along > distance + BALL || Math.abs(across) >= BALL - epsilon) return
+    const t = along - Math.sqrt(BALL * BALL - across * across)
+    hit(t, (t * dx - u) / BALL, (t * dy - v) / BALL)
+  }
+  const sx = dx > 0 ? -1 : 1,
+    sy = dy > 0 ? -1 : 1
+  if (dx) hit(((dx > 0 ? width - BALL : BALL) - x) / dx, sx, 0)
+  if (dy) hit(((dy > 0 ? height - BALL : BALL) - y) / dy, 0, sy)
+  const r = 0.5 - INSET
+  for (const p of piers) {
+    if (dx) {
+      const t = (p.x + sx * (r + BALL) - x) / dx
+      if (Math.abs(y + t * dy - p.y) <= r) hit(t, sx, 0)
+    }
+    if (dy) {
+      const t = (p.y + sy * (r + BALL) - y) / dy
+      if (Math.abs(x + t * dx - p.x) <= r) hit(t, 0, sy)
+    }
+    corner(p.x - r, p.y - r)
+    corner(p.x - r, p.y + r)
+    corner(p.x + r, p.y - r)
+    corner(p.x + r, p.y + r)
+  }
+  return { distance, nx, ny, double }
+}
+
+function trace({ start, goal, piers }, angle) {
+  const radians = (angle * Math.PI) / 180
+  let x = start.x,
+    y = start.y
+  let dx = Math.sin(radians),
+    dy = -Math.cos(radians)
+  const points = [start]
+  for (let banks = 0; ; banks++) {
+    if (Math.abs(dx) < epsilon) dx = 0
+    if (Math.abs(dy) < epsilon) dy = 0
+    const { distance, nx, ny, double } = impact(x, y, dx, dy, piers)
+    const u = goal.x - x,
+      v = goal.y - y
+    const along = u * dx + v * dy,
+      across = u * dy - v * dx
+    if (along > 0 && along <= distance && Math.abs(across) <= CUP) {
+      // A straight putt stops at the lip. It cannot pass through the cup
+      // and come back from a rail to earn an automatic win.
+      const t = along - Math.sqrt(CUP * CUP - across * across)
+      points.push({ x: x + t * dx, y: y + t * dy })
+      // Keep the true arrival point before sinking a bank shot. Drawing
+      // straight to the center could cut through a pier on a grazing shot.
+      if (banks > 0) points.push(goal)
+      return { won: banks > 0, points, banks }
+    }
+    x = Math.max(BALL, Math.min(width - BALL, x + distance * dx))
+    y = Math.max(BALL, Math.min(height - BALL, y + distance * dy))
+    points.push({ x, y })
+    if (banks === 4) return { won: false, points, banks }
+    const projection = 2 * (dx * nx + dy * ny)
+    dx = double ? -dx : dx - projection * nx
+    dy = double ? -dy : dy - projection * ny
+    const length = Math.hypot(dx, dy)
+    dx /= length
+    dy /= length
+  }
+}
+
+function shot(level, angle) {
+  if (!valid(level) || !Number.isInteger(angle) || angle < 0 || angle >= 360)
+    return { won: false, points: [], banks: 0 }
+  return trace(course(level), angle)
+}
+
+function solve(level) {
+  if (!valid(level)) return null
+  const map = course(level)
+  const wins = Array.from({ length: 360 }, (_, i) => {
+    const result = trace(map, i)
+    return result.won ? result.banks : 0
+  })
+  // Start after a miss so a window spanning 359° and 0° stays together.
+  const first = wins.indexOf(0)
+  if (first < 0) return 0
+  let best = null,
+    span = 0,
+    run = 0
+  for (let i = first + 1; i <= first + 360; i++) {
+    if (wins[i % 360]) run++
+    else if (run) {
+      const middle = (i - Math.ceil(run / 2)) % 360
+      if (run > span || (run === span && wins[middle] < wins[best])) {
+        span = run
+        best = middle
+      }
+      run = 0
+    }
+  }
+  return best
+}
+
+const starters = [
+  { tee: 74, cup: 29, blocks: [47, 48, 49, 50, 51, 52, 53], theme: 0 },
+  { tee: 65, cup: 69, blocks: [4, 13, 22, 31, 38, 39, 40, 41, 42, 67, 76, 85, 94], theme: 1 },
+  { tee: 73, cup: 58, blocks: [24, 33, 39, 40, 41, 42, 48, 57, 61, 66, 70, 75, 79, 88, 97], theme: 2 },
+]
+  </script>
+
+  <!-- OpenToken visual layout links. No requests or automatic publishing. -->
+  <script id="maps">
+const themes = ['Day', 'Sunset', 'Night']
+const column = 'abcdefghi'
+const coordinate = (index) => column[index % 9] + (1 + Math.floor(index / 9))
+function boardLink(level) {
+  if (!encode(level)) return null
+  return (
+    '/greens#map=' +
+    [themes[level.theme].toLowerCase(), ...[level.tee, level.cup, ...level.blocks].map(coordinate)].join(
+      '.',
+    )
+  )
+}
+function fromMap(text) {
+  if (typeof text !== 'string' || text.length > 112) return null
+  const [time, ...cells] = text.toLowerCase().split('.')
+  if (cells.length < 2 || cells.length > 26) return null
+  if (!cells.every((cell) => /^[a-i](?:[1-9]|10|11)$/.test(cell))) return null
+  const [tee, cup, ...blocks] = cells.map((s) => column.indexOf(s[0]) + 9 * (Number(s.slice(1)) - 1))
+  const level = {
+    theme: themes.findIndex((x) => x.toLowerCase() === time),
+    tee,
+    cup,
+    blocks: blocks.sort((a, b) => a - b),
+  }
+  return encode(level) ? level : null
+}
+  </script>
+
+  <!-- The board artwork is in its own module so its names stay local. -->
+  <script type="module">
+const width = 880
+const height = 1040
+const unit = 80
+const center = (index) => ({ x: (index % 9) + 0.5, y: Math.floor(index / 9) + 0.5 })
+const px = (v) => (v + 1) * unit
+const ink = '#173449'
+const cream = '#fff7d2'
+const pearl = '#fffefa'
+const backs = new WeakMap()
+
+const themes = [
+  {
+    sea: ['#09689c', '#0f9db8', '#1cbdc0'],
+    surf: ['#168fb1', '#43d4ca', '#94edcf', '#e3ffea'],
+    rocks: ['#174660', '#396672', '#8c9290', '#d8caa9'],
+    grass: ['#85cc62', '#8fd464'],
+    edge: ['#226a57', '#4b9f52', '#74b959'],
+    wood: ['#763f34', '#b66a41', '#eaa866', '#ffdb90'],
+    trees: ['#12504f', '#1b8460', '#55bb54', '#c9df60'],
+    lamp: '#fff399',
+  },
+  {
+    sea: ['#986296', '#cf778a', '#ffae75'],
+    surf: ['#bb6b8a', '#fdab74', '#ffcf8b', '#fff6c4'],
+    rocks: ['#442750', '#78456b', '#b96b76', '#ffbd8e'],
+    grass: ['#8ec252', '#9dcd59'],
+    edge: ['#406547', '#68944a', '#86b24b'],
+    wood: ['#74343c', '#af5342', '#ec9363', '#ffcb82'],
+    trees: ['#234457', '#39774c', '#84b341', '#e7de69'],
+    lamp: '#ffe99f',
+  },
+  {
+    sea: ['#181948', '#283572', '#2e5ba5'],
+    surf: ['#314c8e', '#366fad', '#62a7cc', '#bfe5fb'],
+    rocks: ['#161537', '#33336b', '#5d5791', '#a492bd'],
+    grass: ['#248867', '#2e946d'],
+    edge: ['#0d444d', '#146156', '#19795f'],
+    wood: ['#542e48', '#935450', '#c78363', '#ffca81'],
+    trees: ['#111d45', '#104d64', '#217576', '#49b699'],
+    lamp: '#ffdb68',
+  },
+]
+
+function random(seed) {
+  return (n) => {
+    seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0
+    return Math.floor((seed * n) / 4294967296)
+  }
+}
+
+function box(c, x, y, w, h, color) {
+  c.fillStyle = color
+  c.fillRect(x, y, w, h)
+}
+
+function stone(c, x, y, w, h, color) {
+  for (let i = -h; i <= h; i++) {
+    const d = Math.round(w * Math.sqrt(1 - (i / (h + 0.3)) ** 2))
+    box(c, x - d, y + i, d * 2 + 1, 1, color)
+  }
+}
+
+function spark(c, x, y, color) {
+  box(c, x - 1, y, 3, 1, color)
+  box(c, x, y - 2, 1, 5, color)
+}
+
+// Paint the frame at 2x. The same shoreline coordinate system turns a
+// quarter turn for each edge. The straight rail begins at depth 32.
+function shore(c, p, n, seed) {
+  const roll = random(seed)
+  const [, swell, foam, tip] = p.surf
+  const [shade, base, rock, light] = p.rocks
+  let depth = 23
+  for (let x = 29; x < n - 29; x++) {
+    if (!roll(2)) depth = Math.min(26, Math.max(20, depth + roll(3) - 1))
+    box(c, x, depth - 7, 1, 41 - depth, swell + '55')
+    box(c, x, depth - 4, 1, 38 - depth, swell + '95')
+    box(c, x, depth, 1, 34 - depth, foam)
+    box(c, x, depth + 2, 1, 32 - depth, base)
+    box(c, x, depth + 3, 1, 30 - depth, rock)
+    if (roll(3)) box(c, x, depth, 1, 1, tip)
+    if (!roll(12)) box(c, x, depth - 3 - roll(3), 1 + roll(3), 1, tip)
+  }
+  box(c, 31, 30, n - 62, 2, shade)
+  for (let x = 42; x < n - 40; x += 16 + roll(22)) {
+    const w = 5 + roll(7)
+    const h = 5 + roll(4)
+    stone(c, x, 28, w + 4, h + 2, foam)
+    stone(c, x, 28, w + 2, h + 1, shade)
+    stone(c, x, 27, w + 1, h, base)
+    stone(c, x - 2, 27, w, h - 1, rock)
+    box(c, x - 4, 28 - h, w, 1, light)
+    if (!roll(2)) {
+      stone(c, x + w, 27 - h, 3, 2, base)
+      box(c, x + w - 2, 25 - h, 3, 1, light)
+    }
+  }
+  for (let x = 34; x < n - 32; x += 18 + roll(14)) {
+    const y = 9 + roll(9)
+    box(c, x, y, 3 + roll(6), 1, tip + 'a8')
+    box(c, x + 2, y - 1, 3, 1, tip + 'a8')
+    if (roll(2)) box(c, x + 5, y - 3, 1, 1, foam)
+  }
+}
+
+function sea(c, p, theme) {
+  const roll = random(87)
+  const [deep, middle, light] = p.sea
+  const glow = c.createLinearGradient(0, 0, 0, 520)
+  glow.addColorStop(0, light)
+  glow.addColorStop(0.34, middle)
+  glow.addColorStop(1, deep)
+  box(c, 0, 0, 440, 520, glow)
+  for (let i = 0; i < 1700; i++) {
+    const x = roll(440),
+      y = roll(520)
+    if (x > 35 && x < 405 && y > 35 && y < 485) continue
+    const color = roll(4) ? '#1028602b' : '#fff5bd54'
+    box(c, x, y, 1 + roll(9), 1, color)
+    if (!roll(5)) box(c, x + 2, y + 2, roll(5) + 1, 1, color)
+  }
+  for (let i = 0; i < 45; i++) {
+    const x = 305 + roll(64) - roll(64)
+    const y = roll(32)
+    box(c, x, y, 2 + roll(11), 1, theme === 1 ? '#ffefaca3' : '#e2fbff7d')
+    if (i % 9 === 0) spark(c, x, y, cream)
+  }
+  c.save()
+  for (let i = 0; i < 4; i++) {
+    const n = i % 2 ? 520 : 440
+    shore(c, p, n, 34 + i)
+    c.translate(n, 0)
+    c.rotate(Math.PI / 2)
+  }
+  c.restore()
+}
+
+function reef(c, p, x, y, w) {
+  const [shade, base, rock, light] = p.rocks
+  const roll = random(x * 31 + y)
+  stone(c, x, y, w + 3, w, p.surf[1])
+  stone(c, x, y, w + 1, w - 2, p.surf[3])
+  stone(c, x, y, w, w - 3, shade)
+  stone(c, x, y - 2, w - 1, w - 4, base)
+  stone(c, x - 1, y - 3, w - 3, w - 5, rock)
+  for (let j = 0; j < 8; j++) {
+    const u = x + roll(w) - Math.floor(w / 2)
+    box(c, u, y - roll(w - 3), 2 + roll(3), 1, light)
+    box(c, x + roll(w * 2) - w, y + w - 2 + roll(3), 1 + roll(4), 1, p.surf[2])
+  }
+}
+
+function palm(c, p, x, y) {
+  const [dark, leaf, light, tip] = p.trees
+  stone(c, x, y, 7, 2, dark)
+  for (let j = 0; j < 13; j++) {
+    const v = Math.round((j * j) / 48)
+    box(c, x - 1 - v, y - j, 4, 1, '#613e45')
+    box(c, x - v, y - j, 2, 1, j % 3 ? p.wood[2] : p.wood[1])
+  }
+  x -= 3
+  y -= 13
+  for (const [dx, dy, h] of [
+    [-9, 4, 6],
+    [10, 5, 6],
+    [-7, -6, 4],
+    [6, -8, 5],
+    [12, -1, 4],
+    [-11, -1, 4],
+  ]) {
+    for (let j = 0; j <= 10; j++) {
+      const t = j / 10
+      const u = x + Math.round(dx * t),
+        v = y + Math.round(t * dy - 4 * h * t * (1 - t))
+      box(c, u - 1, v, 2, j % 3 === 1 ? 3 : 4, dark)
+      box(c, u - 1, v, 2, 2, t < 0.4 ? leaf : light)
+      if (j < 8) box(c, u - 1, v - 1, 2, 1, j < 4 ? light : tip)
+    }
+  }
+  box(c, x, y + 1, 3, 2, p.wood[1])
+  box(c, x + 3, y + 3, 2, 2, p.wood[2])
+}
+
+function lighthouse(c, p, night) {
+  const x = 16,
+    y = 37
+  reef(c, p, x, y, 14)
+  if (night) {
+    for (let i = 0; i < 90; i++) {
+      const d = 1 + Math.floor(i / 11)
+      c.globalAlpha = (90 - i) / 245
+      box(c, x + i, y - 24 - d, 1, d * 2 + 1, '#ffe28a')
+    }
+    c.globalAlpha = 1
+    stone(c, x, y - 24, 9, 9, '#ffd44133')
+  }
+  stone(c, x, y, 10, 2, p.rocks[0])
+  for (let j = 0; j < 19; j++) {
+    const w = 4 + Math.floor(j / 6)
+    box(c, x - w, y - 19 + j, w * 2 + 1, 1, ink)
+    box(c, x - w + 1, y - 19 + j, w * 2 - 1, 1, j >= 6 && j < 12 ? '#ef4e3c' : cream)
+    box(c, x + w - 2, y - 19 + j, 2, 1, j >= 6 && j < 12 ? '#b93943' : '#dcb99a')
+  }
+  box(c, x - 2, y - 6, 4, 6, ink)
+  box(c, x - 1, y - 16, 2, 3, ink)
+  box(c, x - 7, y - 20, 15, 2, ink)
+  box(c, x - 5, y - 27, 11, 7, ink)
+  box(c, x - 4, y - 26, 8, 5, p.lamp)
+  box(c, x - 1, y - 26, 2, 5, cream)
+  box(c, x + 2, y - 26, 1, 5, ink)
+  for (let j = 0; j < 5; j++) box(c, x - j - 1, y - 31 + j, 2 * j + 3, 1, '#f24135')
+  box(c, x - 7, y - 27, 15, 1, ink)
+  box(c, x, y - 33, 1, 2, p.lamp)
+}
+
+function boat(c, p, x, y, flip) {
+  c.save()
+  c.translate(x, y)
+  c.scale(flip, 1)
+  for (let i = 0; i < 3; i++) box(c, -18 - i * 3, 1 + i * 2, 16 + i * 2, 1, p.surf[2])
+  for (let i = 0; i < 5; i++) box(c, -11 + i, i, 24 - 2 * i, 1, i === 1 ? '#ea5838' : ink)
+  box(c, -11, -1, 24, 1, cream)
+  box(c, -2, -14, 1, 14, ink)
+  for (let i = 0; i < 11; i++) {
+    box(c, 0, i - 13, 1 + i, 1, i === 8 ? '#ffb335' : pearl)
+    if (i > 2) box(c, -i - 1, i - 13, i - 2, 1, cream)
+  }
+  box(c, -4, -15, 3, 2, '#ffcb46')
+  c.restore()
+}
+
+function details(c, p, theme) {
+  lighthouse(c, p, theme === 2)
+  for (const [x, y] of [
+    [417, 29],
+    [23, 504],
+    [413, 505],
+    [421, 249],
+    [15, 300],
+  ]) {
+    reef(c, p, x, y, 13)
+    palm(c, p, x, y - 1)
+  }
+  reef(c, p, 6, 128, 7)
+  reef(c, p, 434, 349, 8)
+  boat(c, p, 166, 20, 1)
+  boat(c, p, 302, 511, -1)
+  for (const [x, y] of [
+    [220, 10],
+    [228, 15],
+    [235, 8],
+    [11, 416],
+    [17, 422],
+    [389, 507],
+    [379, 512],
+    [428, 172],
+  ]) {
+    box(c, x - 3, y - 1, 2, 1, cream)
+    box(c, x + 2, y - 1, 2, 1, cream)
+    box(c, x - 1, y, 3, 1, pearl)
+    box(c, x, y + 1, 1, 1, pearl)
+  }
+}
+
+function buoy(c, x, y) {
+  stone(c, x, y + 1, 7, 7, ink)
+  stone(c, x, y, 7, 7, '#f75139')
+  box(c, x - 2, y - 7, 5, 15, cream)
+  box(c, x - 7, y - 2, 15, 5, cream)
+  stone(c, x, y, 4, 4, '#9e3840')
+  stone(c, x, y, 3, 3, ink)
+  stone(c, x, y + 1, 2, 2, '#7bcada')
+}
+
+function rail(c, p, n, theme) {
+  const [shade, side, wood, glint] = p.wood
+  box(c, 0, 31, n, 9, ink)
+  box(c, 0, 32, n, 7, shade)
+  box(c, 0, 33, n, 5, wood)
+  box(c, 0, 34, n, 1, glint)
+  box(c, 0, 37, n, 1, side)
+  for (let x = 0; x < n; x += 20) {
+    box(c, x, 33, 1, 5, side)
+    if (x % 40) continue
+    box(c, x - 3, 31, 6, 9, ink)
+    box(c, x - 2, 32, 4, 7, side)
+    box(c, x - 2, 32, 4, 4, glint)
+    box(c, x - 1, 33, 2, 2, shade)
+    box(c, x, 33, 1, 1, p.lamp)
+    if (theme === 2) {
+      stone(c, x, 32, 7, 7, '#ffcc521a')
+      stone(c, x, 32, 4, 4, '#ffcf544c')
+      box(c, x - 1, 31, 2, 3, p.lamp)
+    }
+  }
+}
+
+function turf(c, p, theme) {
+  const roll = random(945)
+  c.save()
+  c.beginPath()
+  c.rect(40, 40, 360, 440)
+  c.clip()
+  box(c, 40, 40, 360, 440, p.grass[0])
+  for (let y = 40; y < 480; y++) {
+    const offset = Math.floor((480 - y) / 2)
+    for (let x = -200 + offset; x < 400; x += 74) box(c, x, y, 37, 1, p.grass[1])
+  }
+  const shade = c.createRadialGradient(216, 205, 32, 220, 260, 295)
+  shade.addColorStop(0, theme === 2 ? '#5fffa413' : '#f8ffad24')
+  shade.addColorStop(0.72, '#eafa5d00')
+  shade.addColorStop(1, theme === 2 ? '#0d205248' : '#135e552d')
+  box(c, 40, 40, 360, 440, shade)
+
+  for (let i = 0; i < 2400; i++) {
+    const x = 40 + roll(360),
+      y = 40 + roll(440)
+    const color = i % 3 ? '#e2ffb82f' : '#0d693f20'
+    box(c, x, y, 1 + roll(2), 1, color)
+    if (i % 10 === 0) {
+      box(c, x - 1, y - 1, 1, 1, color)
+      box(c, x + 2, y - 1, 1, 1, color)
+    }
+  }
+  c.restore()
+  // The cut runs exactly to the rail. Only the grass side gets a fringe.
+  c.save()
+  c.translate(40, 40)
+  for (let i = 0; i < 4; i++) {
+    const n = i % 2 ? 440 : 360
+    box(c, 0, 0, n, 1, p.edge[0])
+    box(c, 0, 1, n, 2, p.edge[1])
+    box(c, 0, 3, n, 2, p.edge[2])
+    box(c, 5, 5, n - 10, 1, '#e6f667aa')
+    for (let j = 9; j < n - 8; j += 5 + roll(10)) {
+      box(c, j, 2, 1, 2, p.edge[0])
+      box(c, j + 1, 3, 1, 1, p.edge[0])
+      box(c, j + 2, 2, 1, 1, cream)
+    }
+    c.translate(n, 0)
+    c.rotate(Math.PI / 2)
+  }
+  c.restore()
+}
+
+// Keep just this canvas's current sea and grass. Editing a single pier or
+// tracing a new shot never has to redraw the thousands of shoreline pixels.
+function backdrop(canvas, p, theme) {
+  const old = backs.get(canvas)
+  if (old?.theme === theme) return old.layer
+  const layer =
+    old?.layer ?? canvas.ownerDocument?.createElement('canvas') ?? new canvas.constructor(width, height)
+  layer.width = width
+  layer.height = height
+  const c = layer.getContext('2d')
+  c.scale(2, 2)
+  sea(c, p, theme)
+  details(c, p, theme)
+  for (let i = 0; i < 4; i++) {
+    const n = i % 2 ? 520 : 440
+    c.save()
+    c.translate(40, 0)
+    rail(c, p, n - 80, theme)
+    c.restore()
+    c.translate(n, 0)
+    c.rotate(Math.PI / 2)
+  }
+  for (const x of [35, 404])
+    for (const y of [35, 484]) {
+      stone(c, x, y, 6, 6, ink)
+      stone(c, x, y, 5, 5, p.wood[2])
+      stone(c, x, y - 1, 4, 4, p.wood[3])
+      stone(c, x, y - 1, 3, 3, p.wood[0])
+      stone(c, x, y - 1, 2, 2, p.lamp)
+    }
+  buoy(c, 27, 169)
+  buoy(c, 412, 392)
+  turf(c, p, theme)
+  backs.set(canvas, { theme, layer })
+  return layer
+}
+
+function pier(c, index, p) {
+  const gap = INSET * unit
+  const size = unit - 2 * gap
+  const roll = random(index + 781)
+  const [dark, side, top, light] = p.wood
+  c.save()
+  c.translate(px(index % 9) + gap, px(Math.floor(index / 9)) + gap)
+  // The exterior is the exact collision box. Bevels and pegs face inward.
+  box(c, 2, 3, size, size, '#153d4145')
+  box(c, 0, 0, size, size, '#352938')
+  box(c, 2, 2, size - 4, size - 4, dark)
+  box(c, 3, 3, size - 6, size - 9, side)
+  const plank = (size - 8) / 5
+  for (let i = 0; i < 5; i++) {
+    const x = 4 + i * plank
+    box(c, x, 4, plank - 1, size - 12, top)
+    box(c, x, 4, 2, size - 12, light)
+    box(c, x + plank - 2, 4, 2, size - 12, dark + 'ae')
+    box(c, x + 2 + roll(3), 11 + roll(14), 2, 11 + roll(17), side + '8c')
+    box(c, x + 5 + roll(3), 32 + roll(8), 1, 8 + roll(10), light)
+    for (const y of [13, size - 18]) box(c, x + 5, y, 2, 2, dark)
+  }
+  for (const y of [3, size - 13]) {
+    box(c, 3, y, size - 6, 7, side)
+    box(c, 3, y, size - 6, 2, light)
+    box(c, 3, y + 6, size - 6, 2, dark)
+  }
+  for (const x of [8, size - 9])
+    for (const y of [8, size - 10]) {
+      stone(c, x, y, 6, 6, dark)
+      stone(c, x, y - 1, 5, 5, light)
+      stone(c, x, y - 1, 3, 3, top)
+      box(c, x - 1, y - 2, 3, 3, dark)
+    }
+  c.restore()
+}
+
+function disk(c, x, y, r, color) {
+  c.fillStyle = color
+  c.beginPath()
+  c.arc(x, y, r, 0, 2 * Math.PI)
+  c.fill()
+}
+
+// Keep the flag on its own cell if a pier meets its upper edge.
+function goal(c, level) {
+  const { x, y } = center(level.cup)
+  const u = px(x),
+    v = px(y)
+  const radius = CUP * unit
+  const above = level.cup - 9
+  const flip = x >= 8 || (x > 1 && level.blocks.includes(above + 1)) ? -1 : 1
+  const small = level.blocks.includes(above)
+  const tip = small ? 36 : 72
+  c.save()
+  c.translate(u, v)
+  disk(c, 1, 2, radius + 4, '#103c4988')
+  disk(c, 0, 0, radius + 3, cream)
+  disk(c, 0, 0, radius, '#0e2032')
+  disk(c, 0, 4, radius - 5, '#20394a')
+  c.scale(flip, 1)
+  box(c, -3, -tip, 6, tip + 3, ink)
+  box(c, -1, -tip, 2, tip + 1, pearl)
+  c.translate(0, -tip)
+  const span = small || level.blocks.includes(above + flip) ? 34 : 52
+  for (let i = 0; i < span; i += 2) {
+    const phase = i / span
+    const rise = Math.round(2 * Math.sin(phase * 6))
+    const h = Math.round((1 - phase / 2) * (small ? 17 : 35))
+    box(c, i + 3, -rise, 2, h, ink)
+    if (i < span - 2) {
+      const fold = phase < 0.38 ? '#ff5032' : phase < 0.6 ? '#e42728' : '#ff6445'
+      box(c, i + 3, 1 - rise, 2, h - 4, fold)
+      box(c, i + 3, 1 - rise, 2, 2, '#ffa669')
+    }
+  }
+  disk(c, 0, -3, small ? 4 : 6, ink)
+  disk(c, 0, -3, small ? 2 : 4, '#ffd15b')
+  c.restore()
+}
+
+function tee(c, index, edit) {
+  const p = center(index)
+  const x = px(p.x),
+    y = px(p.y)
+  if (edit) {
+    disk(c, x, y, 32, '#fffbc173')
+    c.lineWidth = 3
+    c.strokeStyle = cream
+    c.beginPath()
+    c.arc(x, y, 32, 0, Math.PI * 2)
+    c.stroke()
+  }
+  for (const d of [-23, 23]) {
+    disk(c, x + d, y + 1, 6, ink)
+    disk(c, x + d, y, 4.5, '#ffbe44')
+    disk(c, x + d - 1, y - 1, 2, cream)
+  }
+}
+
+function grid(c, theme) {
+  c.save()
+  c.lineWidth = 3
+  c.strokeStyle = theme === 2 ? '#cbffec78' : '#15513682'
+  c.setLineDash([8, 5])
+  c.beginPath()
+  for (let x = 1; x < 9; x++) {
+    c.moveTo(px(x), 80)
+    c.lineTo(px(x), 960)
+  }
+  for (let y = 1; y < 11; y++) {
+    c.moveTo(80, px(y))
+    c.lineTo(800, px(y))
+  }
+  c.stroke()
+  c.restore()
+}
+
+function cursor(c, index) {
+  if (!Number.isInteger(index) || index < 0 || index >= 99) return
+  const x = px(index % 9),
+    y = px(Math.floor(index / 9))
+  c.lineWidth = 7
+  c.strokeStyle = ink
+  c.strokeRect(x + 4, y + 4, 72, 72)
+  c.lineWidth = 4
+  c.strokeStyle = '#fff57b'
+  c.strokeRect(x + 4, y + 4, 72, 72)
+}
+
+function aim(c, path) {
+  if (!path || path.length < 2) return
+  c.save()
+  c.beginPath()
+  c.moveTo(px(path[0].x), px(path[0].y))
+  for (let i = 1; i < path.length; i++) c.lineTo(px(path[i].x), px(path[i].y))
+  c.lineCap = 'round'
+  c.lineJoin = 'round'
+  c.lineWidth = 8
+  c.strokeStyle = '#122d42a6'
+  c.stroke()
+  c.setLineDash([7, 12])
+  c.lineWidth = 5
+  c.strokeStyle = pearl
+  c.stroke()
+  c.restore()
+}
+
+function wake(c, path) {
+  if (!path || path.length < 2) return
+  c.save()
+  c.strokeStyle = pearl
+  c.lineCap = 'round'
+  for (let i = 1; i < path.length; i++) {
+    const f = i / (path.length - 1)
+    c.lineWidth = 1 + f * 9
+    c.globalAlpha = 0.06 + f * f * 0.52
+    c.beginPath()
+    c.moveTo(px(path[i - 1].x), px(path[i - 1].y))
+    c.lineTo(px(path[i].x), px(path[i].y))
+    c.stroke()
+  }
+  c.restore()
+}
+function ball(c, pos, sunk) {
+  const x = px(pos.x),
+    y = px(pos.y) + (sunk ? 5 : 0)
+  const r = BALL * unit * (sunk ? 0.8 : 1)
+  if (!sunk) disk(c, x + 1, y + 3, r + 3, '#16433770')
+  disk(c, x, y, r + 2, ink)
+  disk(c, x, y, r, '#d5e7f7')
+  disk(c, x - 1, y - 2, r - 2, pearl)
+  disk(c, x - 3, y - 4, 3, '#ffffff')
+  if (sunk) {
+    spark(c, x - 31, y - 15, cream)
+    spark(c, x + 27, y - 22, cream)
+  }
+}
+
+function paintGreen(canvas, level, view = {}) {
+  if (canvas.width !== width) canvas.width = width
+  if (canvas.height !== height) canvas.height = height
+  const theme = level.theme
+  const p = themes[theme]
+  const c = canvas.getContext('2d')
+  c.save()
+  c.setTransform(1, 0, 0, 1, 0, 0)
+  c.globalAlpha = 1
+  c.globalCompositeOperation = 'source-over'
+  c.shadowColor = 'transparent'
+  c.setLineDash([])
+  c.drawImage(backdrop(canvas, p, theme), 0, 0)
+  const cup = center(level.cup)
+  const x = px(cup.x),
+    y = px(cup.y)
+  const lawn = c.createRadialGradient(x, y, 24, x, y, 62)
+  lawn.addColorStop(0, '#fffdad65')
+  lawn.addColorStop(1, '#ffffcd00')
+  c.save()
+  c.beginPath()
+  c.rect(80, 80, 720, 880)
+  c.clip()
+  disk(c, x, y, 62, lawn)
+  c.restore()
+  if (view.edit) grid(c, theme)
+  for (const index of level.blocks) pier(c, index, p)
+  tee(c, level.tee, view.edit)
+  goal(c, level)
+  wake(c, view.trail)
+  aim(c, view.guide)
+  const position = view.sunk ? center(level.cup) : (view.ball ?? center(level.tee))
+  ball(c, position, view.sunk)
+  cursor(c, view.hover)
+  c.restore()
+}
+
+  // Offline play. The map is the only part of a hole that can leave this page.
+  const byId = (id) => document.getElementById(id)
+  const canvas = byId('green')
+  const status = byId('status')
+  const instructions = status.textContent
+  const notice = byId('notice')
+  const privacy = notice.innerText
+  const manual = byId('manual')
+  const wrap = (degrees) => ((Math.round(degrees) % 360) + 360) % 360
+  const distance = (a, b) => Math.hypot(b.x - a.x, b.y - a.y)
+  let index, level, solution, angle, hint, attempts, won
+  let frame = null
+
+  // Distances along the actual banked path, in grid cells.
+  function travel(points, steps) {
+    for (let i = 1; i < points.length; i++) {
+      const a = points[i - 1],
+        b = points[i]
+      const length = distance(a, b)
+      if (steps < length) {
+        const t = steps / length
+        return { x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t }
+      }
+      steps -= length
+    }
+    return points.at(-1)
+  }
+
+  function update(message) {
+    status.textContent = message
+    status.classList.toggle('win', won)
+    const rolling = frame !== null
+    const locked = rolling || won || !level
+    byId('left').disabled = byId('right').disabled = locked
+    byId('hint').disabled = locked || solution === null
+    byId('hint').setAttribute('aria-pressed', String(hint))
+    byId('hint').textContent = hint ? 'Hide hint' : 'Show hint'
+    byId('angle').value = level ? angle + '°' : '—'
+    byId('putt').disabled = rolling || !level
+    byId('putt').textContent = rolling
+      ? 'Rolling…'
+      : won
+        ? index + 1 === holes.length
+          ? 'Play again'
+          : 'Next hole'
+        : 'Putt'
+    if (rolling || !level) return
+    const { points, banks } = shot(level, angle)
+    const guide = hint || !banks ? points : [points[0], points[1], travel(points.slice(1, 3), 1.65)]
+    paintGreen(canvas, level, { sunk: won, guide: won ? [] : guide })
+  }
+
+  function start(position) {
+    cancelAnimationFrame(frame)
+    frame = null
+    index = holes.length ? (position + holes.length) % holes.length : 0
+    const hole = holes[index]
+    level = fromMap(hole?.map)
+    solution = level ? solve(level) : null
+    angle = Number.isInteger(hole?.aim) ? wrap(hole.aim) : 0
+    attempts = 0
+    won = false
+    hint = false
+    byId('name').textContent = hole?.name || 'Untitled hole'
+    byId('number').textContent = holes.length
+      ? 'Hole ' + (index + 1) + ' / ' + holes.length
+      : 'Add a hole'
+    byId('previous').disabled = byId('next').disabled = holes.length < 2
+    byId('copy').disabled = !level
+    manual.hidden = true
+    manual.value = ''
+    notice.textContent = privacy
+    if (!level) {
+      canvas.getContext('2d').clearRect(0, 0, canvas.width, canvas.height)
+      canvas.setAttribute('aria-label', 'Invalid hole layout')
+      update('Check the coordinates in the layouts section of index.html.')
+      return
+    }
+    canvas.setAttribute(
+      'aria-label',
+      [
+        'Mini golf. Columns A to I from the left. Rows 1 to 11 from the top.',
+        'Ball on ' + coordinate(level.tee) + '. Cup on ' + coordinate(level.cup) + '.',
+        level.blocks.length
+          ? 'Piers on ' + level.blocks.map(coordinate).join(', ') + '.'
+          : 'No piers.',
+        'Arrow keys aim. Space shoots.',
+      ].join(' '),
+    )
+    update(solution === null ? 'No bank shot found. Try moving a pier in the layout.' : instructions)
+  }
+
+  function aimAt(degrees) {
+    if (frame !== null || won || !level) return
+    angle = wrap(degrees)
+    hint = false
+    update(instructions)
+  }
+
+  function showHint() {
+    if (frame !== null || won || solution === null) return
+    hint = !hint
+    if (hint) angle = solution
+    update(hint ? 'Follow the dotted line. Press Putt to try this shot.' : instructions)
+  }
+
+  function finish(result) {
+    frame = null
+    won = result.won
+    if (won) {
+      const score = attempts === 1 ? 'Hole in one!' : 'Sunk in ' + attempts + ' shots!'
+      const banks = result.banks === 1 ? '1 bank' : result.banks + ' banks'
+      update(score + ' · ' + banks + (hint ? ' · With a hint' : ''))
+    } else if (!result.banks) {
+      update('Too direct. Hit a rail or pier before the cup.')
+    } else {
+      update('Missed on shot ' + attempts + '. Try a different angle.')
+    }
+  }
+
+  function putt() {
+    if (frame !== null || !level) return
+    if (won) return start(index + 1)
+    const result = shot(level, angle)
+    const points = result.points
+    attempts++
+    if (matchMedia('(prefers-reduced-motion: reduce)').matches) return finish(result)
+    const length = points.slice(1).reduce((sum, b, i) => sum + distance(points[i], b), 0)
+    const duration = Math.min(2350, Math.max(640, length * 90))
+    const startTime = performance.now()
+    function roll(now) {
+      const t = Math.max(0, Math.min(1, (now - startTime) / duration))
+      const steps = length * t * (1.25 - 0.25 * t)
+      const trail = []
+      for (let i = 8; i >= 0; i--) {
+        if (steps > i * 0.14) trail.push(travel(points, steps - i * 0.14))
+      }
+      paintGreen(canvas, level, { ball: travel(points, steps), trail })
+      if (t === 1) finish(result)
+      else frame = requestAnimationFrame(roll)
+    }
+    frame = requestAnimationFrame(roll)
+    update('Shot ' + attempts + ' in progress.')
+  }
+
+  function point(event) {
+    if (won || frame !== null || !level || !event.isPrimary || event.button > 0) return
+    if (event.type === 'pointerdown') {
+      canvas.focus({ preventScroll: true })
+      canvas.setPointerCapture(event.pointerId)
+    } else if (!canvas.hasPointerCapture(event.pointerId)) return
+    const box = canvas.getBoundingClientRect()
+    const tee = center(level.tee)
+    // The island artwork includes one cell of sea on each side.
+    const dx = (11 * (event.clientX - box.left)) / box.width - 1 - tee.x
+    const dy = (13 * (event.clientY - box.top)) / box.height - 1 - tee.y
+    if (Math.hypot(dx, dy) > 0.2) aimAt((Math.atan2(dx, -dy) * 180) / Math.PI)
+  }
+
+  canvas.addEventListener('pointerdown', point)
+  canvas.addEventListener('pointermove', point)
+  byId('left').onclick = () => aimAt(angle - 1)
+  byId('right').onclick = () => aimAt(angle + 1)
+  byId('previous').onclick = () => start(index - 1)
+  byId('next').onclick = () => start(index + 1)
+  byId('reset').onclick = () => start(index)
+  byId('hint').onclick = showHint
+  byId('putt').onclick = putt
+
+  document.addEventListener('keydown', (event) => {
+    if (event.ctrlKey || event.metaKey || event.altKey || event.target === manual) return
+    const key = event.key.toLowerCase()
+    if (key === 'arrowleft' || key === 'arrowright') {
+      event.preventDefault()
+      canvas.focus({ preventScroll: true })
+      aimAt(angle + (key === 'arrowleft' ? -1 : 1) * (event.shiftKey ? 5 : 1))
+    } else if (key === ' ' && event.target.tagName !== 'BUTTON') {
+      event.preventDefault()
+      if (!event.repeat) putt()
+    } else if (!event.repeat && key === 'r') start(index)
+    else if (!event.repeat && key === 'h') {
+      canvas.focus({ preventScroll: true })
+      showHint()
+    }
+  })
+
+  // Copy plain text only on request. A local file or sandbox may have no
+  // clipboard permission, so make manual copying possible too.
+  byId('copy').onclick = async () => {
+    if (!level) return
+    const current = level
+    const url = 'https://opentoken2.vercel.app' + boardLink(level)
+    try {
+      await navigator.clipboard.writeText(url)
+      if (current !== level) return
+      manual.hidden = true
+      notice.textContent =
+        'Link copied. Anyone with it can preview the layout. Nothing was submitted.'
+    } catch {
+      if (current !== level) return
+      notice.textContent = 'Copy this private preview link. Nothing was submitted.'
+      manual.value = url
+      manual.hidden = false
+      manual.focus()
+      manual.select()
+    }
+  }
+
+  start(0)
+  </script>
+</body>
+</html>
