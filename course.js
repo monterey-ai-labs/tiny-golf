@@ -33,15 +33,15 @@ export function distanceToWall(x, y, wall) {
 }
 
 // Turns the ball around if it is touching something. Returns how hard it hit.
-function bounce(ball, walls) {
+function bounce(ball, walls, rebound = BOUNCE) {
   let hit = 0
   const push = (nx, ny, depth) => {
     ball.x += nx * depth
     ball.y += ny * depth
     const into = ball.vx * nx + ball.vy * ny
     if (into >= 0) return
-    ball.vx -= (1 + BOUNCE) * into * nx
-    ball.vy -= (1 + BOUNCE) * into * ny
+    ball.vx -= (1 + rebound) * into * nx
+    ball.vy -= (1 + rebound) * into * ny
     hit = Math.max(hit, -into)
   }
   for (const wall of walls) {
@@ -60,15 +60,26 @@ function bounce(ball, walls) {
 }
 
 // Moves the ball by one STEP. Returns { hit, sunk, stopped }.
-export function roll(ball, hole) {
+export function roll(ball, hole, settings) {
   const speed = Math.hypot(ball.vx, ball.vy)
-  const slower = Math.max(0, speed - (ROLL + DRAG * speed) * STEP)
+  const friction = settings?.friction ?? ROLL
+  const slower = Math.max(0, speed - (friction + DRAG * speed) * STEP)
   const keep = speed ? slower / speed : 0
   ball.vx *= keep
   ball.vy *= keep
   ball.x += ball.vx * STEP
   ball.y += ball.vy * STEP
-  const hit = bounce(ball, hole.walls)
+  // A springy wall can add energy, but only for the first two banks of
+  // this shot. Then it behaves like a regular rail, so the ball still stops.
+  const rebound = settings ? settings.bounce / 100 : BOUNCE
+  const boosted = rebound > 1 && (ball.banks || 0) < 2
+  const hit = bounce(ball, hole.walls, rebound > 1 && !boosted ? BOUNCE : rebound)
+  if (hit && boosted) {
+    ball.banks = (ball.banks || 0) + 1
+    const limit = Math.min(1, TOP_SPEED / Math.hypot(ball.vx, ball.vy))
+    ball.vx *= limit
+    ball.vy *= limit
+  }
   const sunk = slower < DROP_SPEED && Math.hypot(ball.x - hole.cup.x, ball.y - hole.cup.y) < CUP
   return { hit, sunk, stopped: slower === 0 }
 }

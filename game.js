@@ -1,4 +1,5 @@
-import { BALL, CUP, LENGTH, STEP, TOP_SPEED, WIDTH, aimLine, makeHole, roll } from './course.js'
+import { BALL, CUP, LENGTH, STEP, WIDTH, aimLine, makeHole, roll } from './course.js'
+import { challengeHole, guide, launch, linkedSettings, readSettings, themes } from './challenge.js'
 
 // Each hole takes the next set of colors.
 const LOOKS = [
@@ -18,6 +19,8 @@ const canvas = $('view')
 const pen = canvas.getContext('2d')
 const calm = matchMedia('(prefers-reduced-motion: reduce)')
 
+let settings = linkedSettings(location)
+let parentOrigin = '*'
 let hole
 let number = 0 // holes sunk since the score was last zero, which makes them harder
 let look = 0
@@ -25,13 +28,15 @@ let ball
 let phase = 'ready' // ready, rolling or sunk
 let strokes = 0
 let score = 0
-let best = loadBest()
+let best = settings ? 0 : loadBest()
 let aim = null // { angle, pull } with pull from 0 to 1
 let drag = null
 let grown = 0 // how much of the walls is showing, 0 to 1
 let dropped = 0 // how far the ball has fallen into the cup, 0 to 1
 let everShot = false
 let everSunk = false
+let celebration = 0
+const colors = () => (settings ? themes[settings.palette] : LOOKS[look])
 
 // Saving can be turned off in the browser. The game still works without it.
 function loadBest() {
@@ -51,21 +56,21 @@ function saveBest() {
 // ---- Playing
 
 function nextHole(tee) {
-  hole = makeHole(tee, number)
-  ball = { x: tee.x, y: tee.y, vx: 0, vy: 0 }
+  if (!settings) hole = makeHole(tee, number)
+  ball = { ...hole.tee, vx: 0, vy: 0 }
   strokes = 0
   dropped = 0
-  grown = 0
+  grown = settings ? 1 : 0
+  celebration = 0
   phase = 'ready'
-  for (const [name, color] of Object.entries(LOOKS[look])) document.documentElement.style.setProperty('--' + name, color)
+  for (const [name, color] of Object.entries(colors())) document.documentElement.style.setProperty('--' + name, color)
   $('result').className = ''
   showScore()
   wake()
 }
 
 function shoot({ angle, pull }) {
-  ball.vx = Math.cos(angle) * pull * TOP_SPEED
-  ball.vy = Math.sin(angle) * pull * TOP_SPEED
+  ball = launch(ball, { angle, pull })
   phase = 'rolling'
   strokes++
   everShot = true
@@ -80,6 +85,10 @@ function shoot({ angle, pull }) {
 function sink() {
   phase = 'sunk'
   everSunk = true
+  if (settings) {
+    finishChallenge()
+    return
+  }
   const points = Math.max(0, hole.par - strokes + 1)
   score += points
   if (points) number++
@@ -100,6 +109,57 @@ function sink() {
   }, 1300)
 }
 
+// ---- A single, repeatable hole
+
+function resetChallenge() {
+  if (drag && document.body.hasPointerCapture(drag.id)) document.body.releasePointerCapture(drag.id)
+  drag = null
+  setAim(null)
+  owed = 0
+  $('result').replaceChildren()
+  nextHole()
+}
+
+function finishChallenge() {
+  best = Math.min(best || strokes, strokes)
+  sounds.sink(strokes === 1 ? 3 : 2)
+  showScore()
+  const name = resultName(strokes, hole.par)
+  const detail = document.createElement('small')
+  const count = strokes === 1 ? '1 stroke' : strokes + ' strokes'
+  detail.textContent = (name === count ? '' : count + ' · ') + 'Par ' + hole.par
+  const replay = document.createElement('button')
+  replay.type = 'button'
+  replay.textContent = 'Play again'
+  replay.addEventListener('click', resetChallenge)
+  $('result').replaceChildren(name, detail, replay)
+  $('result').className = 'shown'
+  if (parent !== window) parent.postMessage({ type: 'opentoken:score', strokes }, parentOrigin)
+}
+
+function startChallenge() {
+  document.documentElement.classList.add('challenge')
+  canvas.tabIndex = 0
+  hole = challengeHole(settings.seed)
+  resetChallenge()
+  if (parent === window) return
+  addEventListener('message', (event) => {
+    if (event.source !== parent || event.data?.type !== 'opentoken:settings') return
+    const next = readSettings(event.data.values)
+    if (!next) return
+    parentOrigin = event.origin === 'null' ? '*' : event.origin
+    if (Object.keys(next).every((key) => next[key] === settings[key])) {
+      if (event.data.restart === true) resetChallenge()
+      return
+    }
+    if (next.seed !== settings.seed) hole = challengeHole(next.seed)
+    settings = next
+    best = 0
+    resetChallenge()
+  })
+  parent.postMessage({ type: 'opentoken:ready' }, '*')
+}
+
 function resultName(taken, par) {
   if (taken === 1) return 'Hole in one'
   return { '-2': 'Eagle', '-1': 'Birdie', 0: 'Par', 1: 'Bogey', 2: 'Double bogey' }[taken - par] || taken + ' strokes'
@@ -116,9 +176,17 @@ function showScore() {
       if (i < strokes) dot.className = 'used'
       return dot
     }),
-    over > 0 ? '+' + over : '',
+    !settings && over > 0 ? '+' + over : '',
   )
   $('par').setAttribute('aria-label', `Par ${hole.par}, ${strokes} taken`)
+  if (settings) {
+    $('holeNumber').textContent = settings.seed
+    $('strokes').textContent = strokes
+    $('hint').textContent = phase === 'sunk'
+      ? 'Best this round · ' + best + (best === 1 ? ' stroke' : ' strokes')
+      : 'Drag back anywhere, then release to shoot'
+    return
+  }
   $('hint').textContent = !everShot
     ? 'Drag back anywhere, then let go to shoot'
     : over > 0
@@ -146,6 +214,15 @@ function pullFrom(event) {
 function setAim(next) {
   aim = next
   $('course').classList.toggle('aiming', !!aim)
+  if (settings) {
+    $('hint').hidden = !!aim
+    $('power').hidden = !aim
+    if (aim) {
+      const power = Math.round(aim.pull * 100)
+      $('power').querySelector('meter').value = power
+      $('power').querySelector('b').textContent = power + '%'
+    }
+  }
   wake()
 }
 
@@ -177,6 +254,13 @@ addEventListener('pointercancel', (event) => {
 addEventListener('contextmenu', (event) => event.preventDefault())
 
 addEventListener('keydown', (event) => {
+  if (settings && !event.metaKey && !event.ctrlKey && !event.altKey && !event.repeat) {
+    if (event.key.toLowerCase() === 'r' || (phase === 'sunk' && event.key === 'Enter' && !event.target.closest('button'))) {
+      event.preventDefault()
+      resetChallenge()
+      return
+    }
+  }
   if (event.key === 'Escape') {
     drag = null
     setAim(null)
@@ -189,8 +273,10 @@ addEventListener('keydown', (event) => {
   else if (event.key === 'ArrowRight') setAim({ ...now, angle: now.angle + turn })
   else if (event.key === 'ArrowUp') setAim({ ...now, pull: clamp(now.pull + 0.03) })
   else if (event.key === 'ArrowDown') setAim({ ...now, pull: Math.max(0.05, now.pull - 0.03) })
-  else if (event.key === ' ' && aim) letGo()
-  else return
+  else if (event.key === ' ' && aim) {
+    sounds.wake()
+    letGo()
+  } else return
   event.preventDefault()
 })
 
@@ -206,6 +292,7 @@ function fit() {
   const sharp = Math.min(3, devicePixelRatio || 1)
   $('course').style.width = across * scale + 'px'
   $('course').style.height = down * scale + 'px'
+  if (settings) document.documentElement.style.setProperty('--board', across * scale + 'px')
   document.documentElement.style.setProperty('--rim', rim + 'px')
   canvas.width = Math.round(across * scale * sharp)
   canvas.height = Math.round(down * scale * sharp)
@@ -237,7 +324,10 @@ function drawWall({ ax, ay, bx, by, r }, color, shift) {
 }
 
 function drawAim() {
-  const dots = aimLine(ball, aim.angle, hole, AIM_LENGTH, 5)
+  const { dots, stop } = settings
+    ? guide(ball, aim, hole, settings)
+    : { dots: aimLine(ball, aim.angle, hole, AIM_LENGTH, 5) }
+  if (stop) ring(stop.x, stop.y, BALL, '#ffffffa6', 0.5)
   dots.forEach((dot, i) => {
     pen.globalAlpha = 1 - (i / dots.length) * 0.85
     disc(dot.x, dot.y, 0.75, '#fff')
@@ -247,7 +337,7 @@ function drawAim() {
   const tail = BALL + aim.pull * 26
   const cos = Math.cos(aim.angle)
   const sin = Math.sin(aim.angle)
-  pen.fillStyle = LOOKS[look].wall
+  pen.fillStyle = colors().wall
   pen.beginPath()
   pen.moveTo(ball.x - sin * BALL, ball.y + cos * BALL)
   pen.lineTo(ball.x - cos * tail, ball.y - sin * tail)
@@ -269,13 +359,33 @@ function drawFlag() {
   pen.moveTo(0, 0)
   pen.lineTo(0, -15)
   pen.stroke()
-  pen.fillStyle = LOOKS[look].flag
+  pen.fillStyle = colors().flag
   pen.beginPath()
   pen.moveTo(0.4, -15)
   pen.lineTo(9, -12)
   pen.lineTo(0.4, -9)
   pen.fill()
   pen.restore()
+}
+
+function ring(x, y, radius, color, width) {
+  pen.beginPath()
+  pen.strokeStyle = color
+  pen.lineWidth = width
+  pen.arc(x, y, radius, 0, Math.PI * 2)
+  pen.stroke()
+}
+
+// A short fan of sparks from the cup. No animation runs while waiting for a shot.
+function sparks() {
+  const t = celebration
+  const { wall, flag } = colors()
+  for (let i = 0; i < 32; i++) {
+    const angle = i * 2.4
+    const radius = (36 + (i % 7) * 6) * t
+    const offset = toCourse(Math.cos(angle) * radius, Math.sin(angle) * radius - 35 * t + 44 * t * t)
+    disc(hole.cup.x + offset.x, hole.cup.y + offset.y, 1.25 * (1 - t), [wall, flag, '#fff'][i % 3])
+  }
 }
 
 function draw() {
@@ -285,6 +395,18 @@ function draw() {
   pen.fillStyle = 'rgb(255 255 255 / 0.05)'
   for (let x = 0; x < LENGTH; x += 24) pen.fillRect(x, 0, 12, WIDTH)
 
+  if (settings) {
+    const light = pen.createLinearGradient(0, 0, 0, WIDTH)
+    light.addColorStop(0, '#ffffff0f')
+    light.addColorStop(1, '#00142d20')
+    pen.fillStyle = light
+    pen.fillRect(0, 0, LENGTH, WIDTH)
+    if (grown) ring(hole.cup.x, hole.cup.y, CUP * grown, '#ffffff70', 0.8)
+    if (phase === 'ready') {
+      ring(ball.x, ball.y, BALL + 2, '#ffffff80', 0.55)
+      disc(ball.x, ball.y, BALL + 0.3, '#122d4680')
+    }
+  }
   // Down and to the right on the screen, whichever way the course is turned.
   const shadow = toCourse(0.9, 1.3)
   for (const wall of hole.walls) drawWall(wall, 'rgb(0 0 0 / 0.22)', shadow)
@@ -293,8 +415,15 @@ function draw() {
   const size = BALL * (1 - dropped)
   if (!dropped) disc(ball.x + shadow.x * 0.6, ball.y + shadow.y * 0.6, size, 'rgb(0 0 0 / 0.28)')
   disc(ball.x, ball.y, size, '#fff')
-  for (const wall of hole.walls) drawWall(wall, LOOKS[look].wall, { x: 0, y: 0 })
+  for (const wall of hole.walls) drawWall(wall, colors().wall, { x: 0, y: 0 })
+  if (settings && grown) {
+    for (const wall of hole.walls) {
+      if (wall.r > 4) ring(wall.ax, wall.ay, (wall.r - 1.25) * grown, '#3a254242', 0.55)
+      else drawWall({ ...wall, r: 0.32 }, '#ffffff8c', toCourse(-0.2, -0.9))
+    }
+  }
   drawFlag()
+  if (settings && phase === 'sunk' && celebration < 1) sparks()
 }
 
 // ---- Time
@@ -315,7 +444,7 @@ function tick(now) {
     owed += passed
     while (owed >= STEP && phase === 'rolling') {
       owed -= STEP
-      const { hit, sunk, stopped } = roll(ball, hole)
+      const { hit, sunk, stopped } = roll(ball, hole, settings)
       if (hit > 6) sounds.knock(hit)
       if (sunk) sink()
       else if (stopped) phase = 'ready'
@@ -323,6 +452,7 @@ function tick(now) {
   }
   if (phase !== 'rolling') owed = 0
   if (phase === 'sunk') {
+    if (settings) celebration = calm.matches ? 1 : clamp(celebration + passed / 0.85)
     dropped = clamp(dropped + passed / 0.2)
     // Slides to the middle of the cup as it falls.
     ball.x += (hole.cup.x - ball.x) * 0.3
@@ -332,7 +462,7 @@ function tick(now) {
   const target = phase === 'sunk' ? 0 : 1
   if (dropped === 1 || !dropped) grown = calm.matches ? target : clamp(grown + (target ? passed : -passed) / 0.3)
   draw()
-  const moving = phase === 'rolling' || grown !== target || (phase === 'sunk' && dropped < 1)
+  const moving = phase === 'rolling' || grown !== target || (phase === 'sunk' && (dropped < 1 || (settings && celebration < 1)))
   last = moving ? now : 0
   if (moving) wake()
 }
@@ -382,6 +512,19 @@ $('sound').addEventListener('click', () => {
 
 // ---- Start
 
-nextHole({ x: 18, y: WIDTH / 2 })
+if (settings) {
+  $('retry').addEventListener('click', () => {
+    $('retry').blur()
+    resetChallenge()
+  })
+  startChallenge()
+} else {
+  // Keep the classic typeface without blocking the embedded challenge on a network request.
+  const font = document.createElement('link')
+  font.rel = 'stylesheet'
+  font.href = 'https://fonts.googleapis.com/css2?family=Familjen+Grotesk:wght@500;700&display=swap'
+  document.head.append(font)
+  nextHole({ x: 18, y: WIDTH / 2 })
+}
 fit()
 new ResizeObserver(fit).observe($('room'))

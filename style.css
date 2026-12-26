@@ -173,3 +173,169 @@ header b {
     transition: none !important;
   }
 }
+
+/* The one-hole challenge also runs in a small frame on a phone. */
+.challengeOnly,
+.challenge .classic,
+.challenge #hint[hidden] {
+  display: none;
+}
+.challenge body {
+  font: 500 clamp(13px, 2.2vmin, 18px)/1.2 system-ui, sans-serif;
+  letter-spacing: -0.02em;
+  background: radial-gradient(ellipse at 50% 60%, #ffffff13, transparent 76%);
+}
+.challenge header {
+  width: min(100%, var(--board, 100%) + 30px);
+  align-self: center;
+  padding: 3px 4px 3px 14px;
+  gap: clamp(6px, 2.5vw, 22px);
+  height: clamp(40px, 8.5dvh, 66px);
+}
+.challenge .challengeOnly {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+.challenge header b {
+  font-size: 1.13em;
+  line-height: 1;
+}
+.challenge .holeNumber svg {
+  width: 1.25em;
+  margin-right: 1px;
+}
+.challenge #par {
+  gap: 4px;
+  margin: 0 auto 0 0;
+}
+.challenge #par i {
+  width: 9px;
+  height: 9px;
+  border-width: 1.5px;
+}
+.challenge button {
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+  color: inherit;
+  border-radius: 50%;
+  transition: background-color 0.15s;
+}
+.challenge button:focus-visible {
+  outline: 2px solid white;
+  outline-offset: -3px;
+}
+.challenge header button {
+  padding: 0;
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  flex-shrink: 0;
+}
+.challenge header button:hover,
+.challenge header button:active {
+  background: #ffffff20;
+}
+.challenge header button svg {
+  width: 21px;
+}
+.challenge #sound {
+  margin-left: calc(-1 * clamp(6px, 2.5vw, 22px));
+}
+.challenge #course {
+  border-radius: 5px;
+  box-shadow: 0 0 0 var(--rim) var(--wall), 0 4px 0 var(--rim) #0004, 0 8px 12px 6px #0002;
+  overflow: hidden;
+}
+.challenge #view {
+  box-shadow: inset 0 3px 5px #001e232b;
+}
+.challenge #hint,
+.challenge #power:not([hidden]) {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  height: clamp(32px, 8dvh, 60px);
+  min-height: 0;
+  padding: 0 10px;
+  color: #ffffffe0;
+  text-align: center;
+}
+.challenge #power {
+  gap: 12px;
+}
+#power b {
+  display: inline-block;
+  width: 4ch;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  color: white;
+}
+#power meter {
+  width: min(170px, 45vw);
+  height: 16px;
+}
+#power meter::-webkit-meter-bar {
+  border: 0;
+  background: #0003;
+}
+#power meter::-webkit-meter-optimum-value {
+  background: var(--wall);
+}
+#power meter::-moz-meter-bar {
+  background: var(--wall);
+}
+.challenge #result.shown {
+  pointer-events: auto;
+  background: #0c1a2e38;
+  cursor: default;
+  font-size: clamp(24px, 9vmin, 76px);
+}
+.challenge #result small {
+  margin-top: 0.55em;
+  font-size: max(14px, 0.38em);
+  line-height: 1.2;
+  font-weight: 550;
+}
+.challenge #result button {
+  justify-self: center;
+  margin-top: clamp(10px, 3.5vmin, 22px);
+  font: 680 clamp(14px, 3.2vmin, 19px)/1 system-ui, sans-serif;
+  letter-spacing: -0.015em;
+  min-height: 40px;
+  padding: 10px 22px;
+  border-radius: 99px;
+  color: var(--page);
+  background: #fff;
+  box-shadow: 0 3px 0 #0003;
+}
+.challenge #result button:hover {
+  background: var(--wall);
+}
+.challenge #result button:focus-visible {
+  outline-offset: 4px;
+}
+@media (max-width: 490px), (max-height: 360px) {
+  .challenge #hint {
+    font-size: 12px;
+  }
+  .challenge #par i,
+  .challenge .holeNumber svg {
+    display: none;
+  }
+  .challenge header {
+    width: 100%;
+  }
+}
+@media (max-width: 325px) {
+  .challenge header {
+    padding-left: 9px;
+    gap: 6px;
+    font-size: 12px;
+  }
+  .challenge header button {
+    width: 34px;
+  }
+}
