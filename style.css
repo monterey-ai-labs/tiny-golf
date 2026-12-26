@@ -122,6 +122,11 @@ header b {
   height: 100%;
 }
 
+#view:focus-visible {
+  outline: 3px solid white;
+  outline-offset: -5px;
+}
+
 #result {
   position: absolute;
   inset: 0;

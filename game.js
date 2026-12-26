@@ -139,7 +139,6 @@ function finishChallenge() {
 
 function startChallenge() {
   document.documentElement.classList.add('challenge')
-  canvas.tabIndex = 0
   hole = challengeHole(settings.seed)
   resetChallenge()
   if (parent === window) return
@@ -182,6 +181,16 @@ function showScore() {
   if (settings) {
     $('holeNumber').textContent = settings.seed
     $('strokes').textContent = strokes
+  }
+  showHint()
+}
+
+function showHint() {
+  if (canvas.matches(':focus-visible') && phase !== 'sunk' && (settings || !everShot)) {
+    $('hint').textContent = '← → Aim · ↑ ↓ Power · Space to shoot'
+    return
+  }
+  if (settings) {
     $('hint').textContent = phase === 'sunk'
       ? 'Best this round · ' + best + (best === 1 ? ' stroke' : ' strokes')
       : 'Drag back anywhere, then release to shoot'
@@ -189,7 +198,7 @@ function showScore() {
   }
   $('hint').textContent = !everShot
     ? 'Drag back anywhere, then let go to shoot'
-    : over > 0
+    : strokes > hole.par
       ? 'Over par, so your score starts again from 0'
       : everSunk
         ? ''
@@ -197,6 +206,9 @@ function showScore() {
 }
 
 // ---- Aiming
+
+canvas.addEventListener('focus', showHint)
+canvas.addEventListener('blur', showHint)
 
 // The course lies on its side on a wide screen and stands up on a tall one.
 // Holes are always made lying down, so standing up is a quarter turn.
