@@ -6,6 +6,14 @@ Drag back anywhere and let go to shoot. Bank the ball off the walls to get round
 
 In the original game, a new hole grows from the spot where your ball dropped. Par is worth a point and every stroke under par is worth one more, but go over par and your score goes back to zero. How high can you get it?
 
+## [Play the Endless Course](https://opentoken2.vercel.app/greens)
+
+Play a hole from another designer or add one of your own. Place the tee, flag and piers. Every public layout has a winning bank shot.
+
+[![Miniature golf on the waterfront](https://opentoken2.vercel.app/greens.png)](https://opentoken2.vercel.app/greens)
+
+To change the game offline, open [the remix](remixes/endless-course/) and edit its list of holes. It runs in a single HTML file. The preview link lets you try a layout before deciding whether to publish it.
+
 ## Changing it
 
 [![Contribute on OpenToken](https://opentoken2.vercel.app/badge/monterey-ai-labs/tiny-golf.svg)](https://opentoken2.vercel.app/contribute/monterey-ai-labs/tiny-golf)
